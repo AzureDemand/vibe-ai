@@ -734,6 +734,29 @@ HTML_PAGE = '''
             .eye { width: 16px; height: 20px; }
             .eye .pupil { width: 7px; height: 9px; }
             .mouth { width: 18px; height: 8px; margin-top: 6px; }
+            .main-content { gap: 10px; padding-inline: 10px; }
+            .chat-area { padding: 10px; }
+            .input-bar { gap: 6px; }
+            .input-bar input { min-width: 0; padding-inline: 14px; }
+            .input-bar button { width: 42px; height: 42px; }
+        }
+        button, input, select { -webkit-tap-highlight-color: transparent; }
+        button:focus-visible, input:focus-visible, select:focus-visible {
+            outline: 3px solid rgba(124, 92, 191, 0.35);
+            outline-offset: 3px;
+        }
+        button:disabled, input:disabled, select:disabled { cursor: not-allowed; }
+        .settings-panel input[type="text"] { transition: all 0.2s ease; }
+        .settings-panel input[type="text"]:focus {
+            background: rgba(255, 255, 255, 0.65) !important;
+            border-color: rgba(124, 92, 191, 0.28) !important;
+            box-shadow: 0 4px 16px rgba(124, 92, 191, 0.10);
+        }
+        .typing-indicator::before { content: 'Vibe ai is thinking'; margin-right: 6px; font-size: 11px; color: rgba(45, 29, 71, 0.55); }
+        .msg.ai { box-shadow: 0 3px 12px rgba(75, 49, 112, 0.05); }
+        .msg.user { box-shadow: 0 3px 12px rgba(124, 92, 191, 0.08); }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
         }
     </style>
 </head>
@@ -743,12 +766,12 @@ HTML_PAGE = '''
 
         <!-- ─── HEADER ─── -->
         <header class="header">
-            <div class="logo">
-                <i class="fas fa-sparkles"></i>
+            <div class="logo" aria-label="Vibe ai home">
+                <i class="fas fa-sparkles" aria-hidden="true"></i>
                 <span>Vibe ai</span>
             </div>
             <div class="header-actions">
-                <span class="status-badge" id="statusBadge">
+                <span class="status-badge" id="statusBadge" role="status" aria-live="polite">
                     <span class="dot" id="statusDot"></span>
                     <span id="statusText">idle</span>
                 </span>
@@ -792,13 +815,13 @@ HTML_PAGE = '''
 
             <!-- Chat -->
             <div class="chat-area">
-                <div class="messages" id="messages">
+                <div class="messages" id="messages" role="log" aria-live="polite" aria-label="Conversation">
                     <div class="msg ai">
                         Hello, I'm Vibe ai. How can I brighten your day? ✨
                         <span class="time">just now</span>
                     </div>
                 </div>
-                <div class="typing-indicator" id="typingIndicator">
+                <div class="typing-indicator" id="typingIndicator" role="status" aria-live="polite" aria-label="Vibe ai is thinking">
                     <span></span><span></span><span></span>
                 </div>
                 <div class="input-bar">
@@ -814,10 +837,10 @@ HTML_PAGE = '''
         </div>
 
         <!-- ─── SETTINGS OVERLAY ─── -->
-        <div class="settings-overlay" id="settingsOverlay">
+        <div class="settings-overlay" id="settingsOverlay" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-hidden="true">
             <div class="settings-panel">
-                <button class="close-settings" id="closeSettings"><i class="fas fa-times"></i></button>
-                <h2>⚙️ settings</h2>
+                <button class="close-settings" id="closeSettings" aria-label="Close settings"><i class="fas fa-times" aria-hidden="true"></i></button>
+                <h2 id="settingsTitle">settings</h2>
                 <p class="sub">tune your Vibe ai experience</p>
 
                 <div class="settings-tabs">
@@ -1198,23 +1221,30 @@ HTML_PAGE = '''
             // ─── event listeners ───
             sendBtn.addEventListener('click', function() { handleUserInput(chatInput.value); });
             chatInput.addEventListener('keydown', function(e) {
-                if (e.key === 'Enter') { e.preventDefault(); handleUserInput(chatInput.value); }
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+                    e.preventDefault();
+                    handleUserInput(chatInput.value);
+                }
             });
             voiceBtn.addEventListener('click', toggleListening);
 
+            function setSettingsOpen(open) {
+                settingsOverlay.classList.toggle('open', open);
+                settingsToggle.classList.toggle('active', open);
+                settingsOverlay.setAttribute('aria-hidden', String(!open));
+                if (open) closeSettings.focus();
+                else settingsToggle.focus();
+            }
+
             settingsToggle.addEventListener('click', function() {
-                settingsOverlay.classList.toggle('open');
-                settingsToggle.classList.toggle('active');
+                setSettingsOpen(!settingsOverlay.classList.contains('open'));
             });
-            closeSettings.addEventListener('click', function() {
-                settingsOverlay.classList.remove('open');
-                settingsToggle.classList.remove('active');
-            });
+            closeSettings.addEventListener('click', function() { setSettingsOpen(false); });
             settingsOverlay.addEventListener('click', function(e) {
-                if (e.target === this) {
-                    settingsOverlay.classList.remove('open');
-                    settingsToggle.classList.remove('active');
-                }
+                if (e.target === this) setSettingsOpen(false);
+            });
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'Escape' && settingsOverlay.classList.contains('open')) setSettingsOpen(false);
             });
 
             document.querySelectorAll('.settings-tabs button').forEach(btn => {
